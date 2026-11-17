@@ -114,6 +114,7 @@
         #message-sub {
             font-size: clamp(13px, 3.5vw, 22px);
             color: #333; margin: 8px 0; text-align: center; padding: 0 8px;
+            white-space: pre-wrap;
         }
 
         #gacha-result {
@@ -268,6 +269,18 @@
             font-size: clamp(12px, 3.2vw, 15px);
             color: #777;
             margin-bottom: 4px;
+        }
+        .wrong-item .wi-mine {
+            font-size: clamp(13px, 3.5vw, 17px);
+            color: #555;
+            margin-bottom: 4px;
+        }
+        .wrong-item .wi-mine span {
+            background: #e9ecef;
+            border-radius: 4px;
+            padding: 1px 5px;
+            color: #333;
+            text-decoration: line-through;
         }
         .wrong-item .wi-answer {
             font-size: clamp(13px, 3.5vw, 17px);
@@ -750,12 +763,16 @@
 
         const parts = template.split("()");
         let correctSentence = "";
+        let userSentence = "";
         parts.forEach((pt, i) => {
             correctSentence += pt;
-            
+            userSentence += pt;
+
         if (i < parts.length - 1) {
             const display = (ans[i] || "").split("//").map(a => a.trim()).join(" / ");
             correctSentence += `(${display})`;
+            const mine = (inputs[i] || "").trim();
+            userSentence += `(${mine === "" ? "未入力" : mine})`;
         }
         });
 
@@ -772,8 +789,8 @@
         } else {
             if (playStyle === 'retry') retryPool.push(idx);
             const mondaiText = window.rawMondai[idx] || "";
-            wrongAnswers.push({ mondai: mondaiText, answer: correctSentence });
-            showMsg("不正解", "red", null, `正解: ${correctSentence}`);
+            wrongAnswers.push({ mondai: mondaiText, answer: correctSentence, mine: userSentence });
+            showMsg("不正解", "red", null, `あなたの回答: ${userSentence}\n正解: ${correctSentence}`);
         }
     }
 
@@ -872,8 +889,11 @@
                 const div = document.createElement('div');
                 div.className = 'wrong-item';
                 const highlightedAnswer = item.answer.replace(/\(([^)]*)\)/g, '(<span>$1</span>)');
+                const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const myAnswer = esc(item.mine || "").replace(/\(([^)]*)\)/g, '(<span>$1</span>)');
                 div.innerHTML = `
                     <div class="wi-mondai">Q${i + 1}. ${item.mondai}</div>
+                    <div class="wi-mine">あなたの回答: ${myAnswer}</div>
                     <div class="wi-answer">正解: ${highlightedAnswer}</div>
                 `;
                 listEl.appendChild(div);
