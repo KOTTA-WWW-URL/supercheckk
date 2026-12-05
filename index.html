@@ -940,12 +940,37 @@
         if (name === "kaitouran") return window.kaitouran;
         return null;
     }
+    // コマンド履歴（上下矢印キーで呼び出す。ページを開いている間だけ保持）
+    let cmdHistory = [], cmdHistoryPos = 0, cmdDraft = "";
+
     function processAdminCommand(e) {
-        if (e.key !== "Enter") return;
         const input = document.getElementById('admin-input');
+
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            if (cmdHistory.length === 0) return;
+            if (e.key === "ArrowUp") {
+                // 履歴を遡る前に、入力途中の文字を退避しておく
+                if (cmdHistoryPos === cmdHistory.length) cmdDraft = input.value;
+                if (cmdHistoryPos > 0) cmdHistoryPos--;
+                input.value = cmdHistory[cmdHistoryPos];
+            } else {
+                if (cmdHistoryPos >= cmdHistory.length) return;
+                cmdHistoryPos++;
+                input.value = cmdHistoryPos === cmdHistory.length ? cmdDraft : cmdHistory[cmdHistoryPos];
+            }
+            input.setSelectionRange(input.value.length, input.value.length);
+            return;
+        }
+
+        if (e.key !== "Enter") return;
         const full = input.value.trim();
         input.value = "";
-        if (!full) return;
+        cmdDraft = "";
+        if (!full) { cmdHistoryPos = cmdHistory.length; return; }
+        // 直前と同じコマンドは重複して履歴に入れない
+        if (cmdHistory[cmdHistory.length - 1] !== full) cmdHistory.push(full);
+        cmdHistoryPos = cmdHistory.length;
         logAdmin("> " + full);
         const p = full.match(/(".*?"|[^"\s]+)/g)?.map(x => x.replace(/"/g, "")) || [];
         const cmd = p[0]?.toLowerCase();
