@@ -933,6 +933,49 @@
         c.innerText += t + "\n";
         c.scrollTop = c.scrollHeight;
     }
+    // クリップボードへコピー（失敗時は旧方式にフォールバック）。結果は cb(true/false) で返す
+    function copyToClipboard(text, cb) {
+        const fallback = () => {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                cb(ok);
+            } catch (err) { cb(false); }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => cb(true)).catch(fallback);
+        } else {
+            fallback();
+        }
+    }
+
+    // コマンド一覧と説明（cmd / help と、未知のコマンドを打ったときに表示）
+    function showCmdHelp() {
+        [
+            "exit                                   管理者画面を閉じる",
+            "comment <文字>                         Ver選択画面に赤文字を表示（\"\"で消す）",
+            "kakuritsu <番号> <確率%>               ガチャの確率を変更（番号は1始まり）",
+            "kakuritsu name <番号> <名前>           ガチャのイラスト名を変更",
+            "kakuritsu add <ファイル名> <確率%> <名前>  ガチャに画像を追加",
+            "kakuritsu remove <番号>                追加した画像を削除",
+            "setpass <パスワード>                   管理者パスワードを変更",
+            "show <リスト名/all/kakuritsu>          リストの中身を表示",
+            "add <番号/f> <リスト名> <値>           要素を追加（f=末尾）",
+            "add <番号/f> all <問題> <答え> <回答欄>  3つのリストにまとめて追加（回答欄が空白なら()）",
+            "replace <番号/f> <リスト名> <値>       要素を置き換え",
+            "remove <番号/f> <リスト名>             要素を削除",
+            "# <番号/f> <リスト名>                  その要素をクリップボードにコピー（番号は0始まり）",
+            "cmd / help                             この一覧を表示",
+            "リスト名: mondai, kotae, hani, kaitouran"
+        ].forEach(line => logAdmin(line));
+    }
+
     function getListByName(name) {
         if (name === "mondai") return window.rawMondai;
         if (name === "kotae") return window.rawKotaeGroups;
@@ -976,6 +1019,23 @@
         const cmd = p[0]?.toLowerCase();
 
         if (cmd === "exit") showScreen('start-screen');
+        else if (cmd === "cmd" || cmd === "help") showCmdHelp();
+        else if (cmd === "#") {
+            const usage = "Usage: # <番号/f> <リスト名>   （リスト名: mondai, kotae, hani, kaitouran）";
+            const listName = p[2]?.toLowerCase();
+            const list = getListByName(listName);
+            if (!p[1] || !listName) return logAdmin(usage);
+            if (!list) return logAdmin(`Error: List not found.\n${usage}`);
+            if (list.length === 0) return logAdmin("Error: List is empty.");
+            const idx = p[1].toLowerCase() === "f" ? list.length - 1 : parseInt(p[1]);
+            if (isNaN(idx) || idx < 0 || idx >= list.length) return logAdmin(`Error: Invalid index.（0〜${list.length - 1} または f）`);
+            const v = list[idx];
+            const text = Array.isArray(v) ? v.join("_") : String(v ?? "");
+            copyToClipboard(text, ok => {
+                if (ok) logAdmin(`${listName} [${idx}] をクリップボードにコピーしました: ${text}`);
+                else logAdmin(`Error: コピーできませんでした（ブラウザの権限）。手動でコピーしてください: ${text}`);
+            });
+        }
         else if (cmd === "comment") {
             const text = p.length > 1 ? p.slice(1).join(" ") : "";
             window.verComment = text;
@@ -1178,7 +1238,7 @@
         }
         else {
             logAdmin(`Unknown command: ${cmd}`);
-            logAdmin("Commands: exit, comment, kakuritsu, setpass, show, add, replace, remove");
+            showCmdHelp();
         }
     }
 
