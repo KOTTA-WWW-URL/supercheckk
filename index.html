@@ -1077,8 +1077,10 @@
         else if (cmd === "add") {
             const listName = p[2]?.toLowerCase();
             if (listName === "all") {
-                const mondaiData = p[3], kotaeData = p[4] || "", kaitouranData = p[5];
-                if (!mondaiData || !kotaeData || !kaitouranData) return logAdmin("Usage: add <idx/f> all <mondai> <kotae(_区切り)> <kaitouran>");
+                const mondaiData = p[3], kotaeData = p[4] || "";
+                // 回答欄が空白（省略 or "" ）の場合は () にする
+                const kaitouranData = (p[5] || "").trim() === "" ? "()" : p[5];
+                if (!mondaiData || !kotaeData) return logAdmin("Usage: add <idx/f> all <mondai> <kotae(_区切り)> <kaitouran(空白なら())>");
                 const idxM = p[1] === "f" ? window.rawMondai.length : parseInt(p[1]);
                 const idxK = p[1] === "f" ? window.rawKotaeGroups.length : parseInt(p[1]);
                 const idxR = p[1] === "f" ? window.kaitouran.length : parseInt(p[1]);
